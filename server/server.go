@@ -24,7 +24,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-//go:embed schema.sql catalog.json
+//go:embed schema.sql catalog.json regions.json
 var resources embed.FS
 
 type App struct {
@@ -72,6 +72,9 @@ func New(ctx context.Context, databaseURL string, secure bool) (*App, error) {
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(941885)"); err == nil {
 		schema, _ := resources.ReadFile("schema.sql")
 		_, err = tx.Exec(ctx, string(schema))
+	}
+	if err == nil {
+		err = migrateRelicRules(ctx, tx)
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -457,7 +460,7 @@ func (a *App) state(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user stri
 		return nil, err
 	}
 	out["me"] = json.RawMessage(me)
-	chars, err := jsonRows(ctx, tx, "SELECT id,user_id,club_id,name,profession_id,score,profile FROM characters WHERE user_id=$1 ORDER BY created_at", user)
+	chars, err := jsonRows(ctx, tx, "SELECT id,user_id,club_id,name,region_id,profession_id,score,profile FROM characters WHERE user_id=$1 ORDER BY created_at", user)
 	if err != nil {
 		return nil, err
 	}
@@ -481,8 +484,11 @@ func (a *App) users(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user stri
 		return nil, err
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if len(q) < 2 {
+	if q == "" {
 		return []any{}, nil
+	}
+	if len([]rune(q)) > 60 {
+		return nil, fail(400, "搜索内容过长")
 	}
 	return jsonRows(r.Context(), tx, "SELECT id,username,display_name FROM users WHERE username ILIKE $1 OR display_name ILIKE $1 ORDER BY username LIMIT 20", "%"+q+"%")
 }
@@ -496,7 +502,7 @@ func (a *App) clubDetail(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user
 	out := map[string]any{"role": v}
 	queries := map[string]string{
 		"members":    "SELECT u.id,u.username,u.display_name,m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.club_id=$1 ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,u.display_name",
-		"characters": "SELECT c.id,c.user_id,c.club_id,c.name,c.profession_id,c.score,c.profile,u.display_name FROM characters c JOIN users u ON u.id=c.user_id WHERE c.club_id=$1 ORDER BY c.score DESC,c.name",
+		"characters": "SELECT c.id,c.user_id,c.club_id,c.name,c.region_id,c.profession_id,c.score,c.profile,u.display_name FROM characters c JOIN users u ON u.id=c.user_id WHERE c.club_id=$1 ORDER BY c.score DESC,c.name",
 		"events":     "SELECT e.* FROM events e WHERE club_id=$1 ORDER BY starts_at DESC",
 		"signups":    "SELECT s.* FROM signups s JOIN events e ON e.id=s.event_id WHERE e.club_id=$1",
 		"slots":      "SELECT s.* FROM slots s JOIN events e ON e.id=s.event_id WHERE e.club_id=$1 ORDER BY s.team,s.position",

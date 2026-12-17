@@ -29,7 +29,14 @@ func TestProfileValidation(t *testing.T) {
 	}{
 		{"foreign talent", func(c *Character) { c.Profile.Default.TalentID = 201 }},
 		{"negative score", func(c *Character) { c.Score = -1 }},
-		{"duplicate relic", func(c *Character) { c.Profile.Relics = []Level{{2085001, 0}, {2085001, 1}} }},
+		{"duplicate relic", func(c *Character) { c.Profile.Relics = []Level{{2085001, 3}, {2085001, 1}} }},
+		{"grade zero", func(c *Character) { c.Profile.Relics = []Level{{2085001, 0}} }},
+		{"grade four", func(c *Character) { c.Profile.Relics = []Level{{2085001, 4}} }},
+		{"default grade zero", func(c *Character) { c.Profile.Default.Relics = []Level{{2085001, 0}} }},
+		{"same group loadout", func(c *Character) {
+			c.Profile.Relics = []Level{{2085001, 1}, {2085012, 3}}
+			c.Profile.Default.Relics = c.Profile.Relics
+		}},
 		{"unknown skill", func(c *Character) { c.Profile.Puppets = []Level{{-1, 1}} }},
 		{"unowned default", func(c *Character) { c.Profile.Default.Puppet = &Level{100, 30} }},
 		{"invalid healing category", func(c *Character) { c.Profile.Default.Healing = "yuxin" }},
@@ -134,7 +141,7 @@ func registerClient(t *testing.T, h http.Handler, name string) *client {
 	return c
 }
 func (c *client) character(name string) string {
-	result := c.call("POST", "/characters", Character{Name: name, ProfessionID: 1200001, Score: 180000, Profile: Profile{Relics: []Level{{2085001, 0}}, Default: Loadout{TalentID: 101, Relics: []Level{{2085001, 0}}}}}, 200)
+	result := c.call("POST", "/characters", Character{Name: name, ProfessionID: 1200001, Score: 180000, Profile: Profile{Relics: []Level{{2085001, 1}}, Default: Loadout{TalentID: 101, Relics: []Level{{2085001, 1}}}}}, 200)
 	return stringField(result, "id")
 }
 
@@ -200,7 +207,7 @@ func TestPostgresWorkflow(t *testing.T) {
 	if err := json.Unmarshal(detail["slots"], &slots); err != nil {
 		t.Fatal(err)
 	}
-	if len(slots) != 1 || slots[0].Config.TalentID != 101 || slots[0].Config.Relics[0].Level != 0 {
+	if len(slots) != 1 || slots[0].Config.TalentID != 101 || slots[0].Config.Relics[0].Level != 1 {
 		t.Fatalf("defaults not copied: %+v", slots)
 	}
 	if _, ok := detail["applications"]; ok {

@@ -10,11 +10,17 @@ function SparseSkills({
   items,
   value,
   onChange,
+  maxLevel = 100,
+  minLevel = 1,
+  unit = "级",
 }: {
   title: string;
   items: Named[];
   value: Level[];
   onChange: (v: Level[]) => void;
+  maxLevel?: number;
+  minLevel?: number;
+  unit?: string;
 }) {
   const [pick, setPick] = useState("");
   return (
@@ -41,7 +47,7 @@ function SparseSkills({
           type="button"
           disabled={!pick}
           onClick={() => {
-            onChange([...value, { id: +pick, level: 1 }]);
+            onChange([...value, { id: +pick, level: minLevel }]);
             setPick("");
           }}
         >
@@ -59,12 +65,12 @@ function SparseSkills({
                 <small>{item.skill}</small>
               </div>
               <label>
-                Lv.
+                {unit === "星" ? "星级" : "Lv."}
                 <input
                   aria-label={`${item.name}技能等级`}
                   type="number"
-                  min={1}
-                  max={100}
+                  min={minLevel}
+                  max={maxLevel}
                   value={x.level}
                   onChange={(e) =>
                     onChange(
@@ -254,7 +260,7 @@ export default function CharacterEditor({
           {tab === "profile" ? (
             <>
               <h4>
-                封印物收藏 <small>18 个 · 未拥有可留空 · 0 级最高</small>
+                封印物收藏 <small>18 个 · 未拥有可留空 · 1 级最高</small>
               </h4>
               <div className="inventory">
                 {catalog.relics.map((x) => (
@@ -293,7 +299,7 @@ export default function CharacterEditor({
                       }}
                     >
                       <option value="">未拥有</option>
-                      {[3, 2, 1, 0].map((l) => (
+                      {[3, 2, 1].map((l) => (
                         <option key={l} value={l}>
                           {l} 级
                         </option>
@@ -304,12 +310,16 @@ export default function CharacterEditor({
               </div>
               <SparseSkills
                 title="秘偶技能"
+                maxLevel={50}
                 items={catalog.puppets}
                 value={profile.puppets}
                 onChange={(v) => skills("puppets", v)}
               />
               <SparseSkills
                 title="人脉技能"
+                minLevel={0}
+                maxLevel={5}
+                unit="星"
                 items={catalog.fellows}
                 value={profile.fellows}
                 onChange={(v) => skills("fellows", v)}

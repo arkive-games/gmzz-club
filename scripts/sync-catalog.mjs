@@ -11,6 +11,9 @@ const skills = (file) =>
     skill: x.skill.name,
     description: x.skill.brief.replace(/<[^>]*>/g, ""),
     icon: x.skill.icon,
+    portrait: x.portrait,
+    quality: x.quality,
+    shortName: x.shortName,
   }));
 const catalog = {
   professions: read("equipment/equipment.json")
@@ -20,12 +23,14 @@ const catalog = {
     ({ id, name, professionId, tag }) => ({ id, name, professionId, tag }),
   ),
   relics: read("relics/relics.json").artifacts.map(
-    ({ id, name, groupId, groupName, description }) => ({
+    ({ id, name, groupId, groupName, description, icon, quality }) => ({
       id,
       name,
       groupId,
       groupName,
       description,
+      icon,
+      quality,
     }),
   ),
   puppets: skills("secretpartners/secretpartners.json"),

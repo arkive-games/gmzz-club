@@ -61,3 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_wechat_openid ON users(wechat_openid) WHERE wechat_openid IS NOT NULL;
 INSERT INTO schema_version VALUES(1) ON CONFLICT DO NOTHING;
 ALTER TABLE events ALTER COLUMN team_count SET DEFAULT 3;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS gather_at timestamptz CHECK(gather_at <= starts_at);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS strategic boolean NOT NULL DEFAULT false;
+ALTER TABLE clubs ADD COLUMN IF NOT EXISTS region_id integer NOT NULL DEFAULT 0;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS region_id integer NOT NULL DEFAULT 0;

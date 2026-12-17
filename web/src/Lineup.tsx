@@ -266,6 +266,7 @@ export default function Lineup({
         <div>
           <div className="eyebrow">EVENT / 团队配置</div>
           <h1>{event.title}</h1>
+          {event.strategic && <span className="badge">战略</span>}
           <p className="event-meta">
             <span>
               <CalendarDays size={15} />
@@ -275,6 +276,7 @@ export default function Lineup({
               <Clock3 size={15} />
               截止 {date(event.deadline)}
             </span>
+            {event.gather_at && <span>集合 {date(event.gather_at)}</span>}
             <span className={"status " + (closed ? "muted" : "green")}>
               {closed ? "报名已截止" : "报名进行中"}
             </span>

@@ -1,0 +1,35 @@
+.specialization-unavailable{color:#b1a99f;background:#f2efea}
+.inventory-grid-editor{padding-top:20rpx}
+.inventory-tabs{display:flex;gap:8rpx;padding:8rpx;background:#f0ebe4;border-radius:18rpx}
+.inventory-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:12rpx;margin:0;padding:16rpx 8rpx;font-size:26rpx;line-height:1.5;color:#998b7b;background:transparent;border-radius:12rpx}
+.inventory-tab::after,.inventory-tile-pick::after{border:0}
+.inventory-tab.active{background:#fffdf9;color:#875d36;box-shadow:0 3rpx 10rpx #53391f0d;font-weight:600}
+.inventory-tab-count{font-size:20rpx;opacity:.65}
+.inventory-guide{margin:18rpx 0 22rpx;font-size:21rpx}
+.inventory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16rpx}
+.inventory-tile{position:relative;min-width:0;padding:18rpx 10rpx 12rpx;border:2rpx solid #e8e0d5;border-radius:18rpx;background:#fff;transition:background .15s,border-color .15s}
+.inventory-tile.selected{border-color:#c28c51;background:#fff5e6;box-shadow:0 4rpx 14rpx #9a6a2920}
+.inventory-tile-pick{display:flex;flex-direction:column;align-items:center;width:100%;margin:0;padding:0;line-height:1.4;background:transparent!important;color:#554638;border:0;border-radius:0}
+.inventory-tile-pick[disabled]{color:#b0a69a}
+.inventory-portrait{position:relative;width:100rpx;height:100rpx;border-radius:16rpx;border:2rpx solid #c5a3d1;overflow:visible;background:linear-gradient(145deg,#eddfef,#b2a0bc);margin-bottom:12rpx}
+.quality-5{border-color:#cfb572;background:linear-gradient(145deg,#f1e5bd,#ab8b47)}
+.quality-6{border-color:#d59b69;background:linear-gradient(145deg,#f7ddbc,#ad7243)}
+.quality-7{border-color:#cc8990;background:linear-gradient(145deg,#f5d4d3,#a45e69)}
+.inventory-icon{display:block;width:100%;height:100%;border-radius:14rpx}
+.inventory-icon-fallback{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:46rpx;color:#fff}
+.inventory-check{position:absolute;right:-8rpx;bottom:-6rpx;width:32rpx;height:32rpx;border-radius:50%;line-height:32rpx;font-size:22rpx;text-align:center;color:#fff;background:#a8753e;border:3rpx solid #fff5e6}
+.inventory-tile.unowned .inventory-portrait{filter:grayscale(.9);opacity:.5}
+.inventory-tile-name{font-size:23rpx;font-weight:600;text-align:center;line-height:1.4;min-height:64rpx;display:flex;align-items:center;justify-content:center;word-break:break-all}
+.inventory-tile-skill{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:19rpx;font-weight:400;color:#a19485;margin-top:2rpx}
+.inventory-carry-label{font-size:19rpx;color:#a69b8e;margin:10rpx 0}
+.inventory-carry-label.carried{color:#a36e32;font-weight:600}
+.inventory-grade{display:flex;align-items:center;justify-content:center;gap:18rpx;padding:10rpx 6rpx;border-radius:10rpx;background:#f3eee6;color:#85715d;font-size:23rpx;line-height:1.5}
+.inventory-grade-arrow{font-size:18rpx;color:#ac9a86}
+.inventory-grade-readonly{display:block;text-align:center;font-size:22rpx;color:#a08b72;padding:8rpx 0}
+.profile-default-editor .inventory-grid-editor{padding-top:0}
+.inventory-numeric-grade{height:56rpx;padding:0 8rpx;gap:0;box-sizing:border-box}
+.inventory-level-input{width:100%;height:40rpx;line-height:40rpx;padding:0;font-size:23rpx;text-align:center;color:#85715d;min-width:0}
+.inventory-level-unit{flex-shrink:0;font-size:21rpx;padding-right:10rpx;color:#a08b72}
+.inventory-skill-tier{display:flex;align-items:center;justify-content:center;gap:8rpx}
+.inventory-skill-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inventory-tier{flex-shrink:0;color:#9a784e}

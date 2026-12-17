@@ -1,17 +1,17 @@
 import {useState} from 'react'
 import {View,Text,Button} from '@tarojs/components'
 import Taro,{useDidShow} from '@tarojs/taro'
-import {request} from '../../lib/api'
-import {getActiveClubId,setActiveClubId} from '../../lib/store'
+import {state as loadState,logout} from '../../lib/api'
 import type {State} from '../../lib/types'
 import {ErrorState,Loading,Screen,Badge} from '../../components/Screen'
 import './index.scss'
 export default function Profile(){
- const [state,setState]=useState<State|null>(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [activeId,setActiveId]=useState(getActiveClubId())
- async function reload(){try{setState(await request<State>('/state'));setError('')}catch(e){const failure=e as Error&{status?:number};if(failure.status===401){return}setError(failure.message)}finally{setLoading(false)}}
+ const [state,setState]=useState<State|null>(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false)
+ async function reload(){try{setState(await loadState());setError('')}catch(e){const failure=e as Error&{status?:number};if(failure.status!==401)setError(failure.message)}finally{setLoading(false)}}
  useDidShow(()=>{void reload()})
- if(loading)return <Loading/>;if(error||!state)return <ErrorState message={error||'请先登录'} onRetry={reload}/>
- const clubs=state.clubs.filter(x=>x.role);const active=clubs.find(x=>x.id===activeId)||clubs[0]
- async function chooseClub(){if(!clubs.length)return;try{const result=await Taro.showActionSheet({itemList:clubs.map(x=>x.name)});const next=clubs[result.tapIndex];if(!next)return;setActiveClubId(next.id);setActiveId(next.id);Taro.showToast({title:`已切换到${next.name}`,icon:'success'});Taro.switchTab({url:'/pages/index/index'})}catch{}}
- return <Screen title="我的" subtitle="微信账号与俱乐部设置。" leading={<Button size="mini" onClick={chooseClub}>切换俱乐部</Button>}><View className="card account-card"><View className="profile-avatar"><Text>{state.me.display_name.slice(0,1)||'微'}</Text></View><View className="profile-main"><Text className="profile-name">{state.me.display_name}</Text><Text className="profile-line">微信号：{state.me.wechat_openid||state.me.username}</Text><Text className="profile-line">账号：{state.me.username}</Text>{state.me.is_admin&&<Badge tone="warning">平台管理员</Badge>}</View></View><View className="section-head"><Text className="section-title">我的俱乐部</Text><Text className="muted">{clubs.length} 个</Text></View>{clubs.length?clubs.map(club=><View className={'card club-card '+(club.id===active?.id?'selected':'')} key={club.id} onClick={()=>{setActiveClubId(club.id);setActiveId(club.id);Taro.switchTab({url:'/pages/index/index'})}}><View className="flex1"><Text className="club-name">{club.name}</Text><Text className="club-meta">{club.member_count} 位成员 · {club.role==='owner'?'会长':club.role==='admin'?'管理员':'成员'}</Text></View>{club.id===active?.id&&<Badge tone="success">当前</Badge>}</View>):<View className="card"><Text className="muted">还没有加入俱乐部。</Text></View>}</Screen>
+ if(loading)return <Loading/>
+ if(error||!state)return <ErrorState message={error||'请先登录'} onRetry={reload}/>
+ const me=state.me
+ async function signOut(){const result=await Taro.showModal({title:'退出登录',content:'退出后需要重新使用微信授权登录。'});if(!result.confirm)return;setBusy(true);try{await logout()}catch(e){Taro.showToast({title:(e as Error).message,icon:'none'})}finally{setBusy(false)}}
+ return <Screen title="我的" subtitle="当前账号与个人设置。"><View className="card account-card"><View className="profile-avatar"><Text>{me.display_name.slice(0,1)||'微'}</Text></View><View className="profile-main"><Text className="profile-name">{me.display_name}</Text><Badge tone={me.is_admin?'warning':'default'}>{me.is_admin?'网站管理员':'普通用户'}</Badge></View></View><View className="section-head"><Text className="section-title">账号信息</Text></View><View className="card account-info"><View className="profile-info-row"><Text className="profile-key">昵称</Text><Text className="profile-value">{me.display_name}</Text></View><View className="profile-info-row"><Text className="profile-key">用户名</Text><Text className="profile-value">{me.username}</Text></View><View className="profile-info-row"><Text className="profile-key">微信身份</Text><Text className="profile-value">{me.wechat_openid||'尚未绑定'}</Text></View></View><View className="section-head"><Text className="section-title">设置</Text></View><View className="card"><View className="profile-setting-row" onClick={()=>Taro.showModal({title:'关于诡秘俱乐部管理器',content:'管理角色档案、加入俱乐部、报名活动与查看团队配置。功能正在持续完善中。',showCancel:false})}><Text>关于俱乐部管理器</Text><Text className="muted">›</Text></View><View className="profile-setting-row" onClick={reload}><Text>刷新账号信息</Text><Text className="muted">›</Text></View></View><Button className="profile-logout" loading={busy} onClick={signOut}>退出登录</Button></Screen>
 }

@@ -15,6 +15,15 @@ type Named struct {
 	ID           int    `json:"id"`
 	Name         string `json:"name"`
 	ProfessionID int    `json:"professionId"`
+	SequenceName string `json:"sequenceName,omitempty"`
+	GroupID      int    `json:"groupId,omitempty"`
+	GroupName    string `json:"groupName,omitempty"`
+	Icon         string `json:"icon,omitempty"`
+	Portrait     string `json:"portrait,omitempty"`
+	Quality      int    `json:"quality,omitempty"`
+	ShortName    string `json:"shortName,omitempty"`
+	Skill        string `json:"skill,omitempty"`
+	Description  string `json:"description,omitempty"`
 }
 type Catalog struct {
 	Professions []Named `json:"professions"`
@@ -25,10 +34,15 @@ type Catalog struct {
 }
 
 var catalog Catalog
+var regions []Named
 
 func init() {
 	b, _ := resources.ReadFile("catalog.json")
 	if err := json.Unmarshal(b, &catalog); err != nil {
+		panic(err)
+	}
+	b, _ = resources.ReadFile("regions.json")
+	if err := json.Unmarshal(b, &regions); err != nil {
 		panic(err)
 	}
 }
@@ -61,6 +75,7 @@ type Profile struct {
 type Character struct {
 	ID           string  `json:"id"`
 	Name         string  `json:"name"`
+	RegionID     *int    `json:"regionId,omitempty"`
 	ProfessionID int     `json:"professionId"`
 	Score        int     `json:"score"`
 	Profile      Profile `json:"profile"`
@@ -101,16 +116,27 @@ func validateLoadout(load Loadout, profession int) error {
 	if len(load.Relics) > 3 {
 		return fail(400, "最多携带 3 个封印物")
 	}
-	if err := validateLevels(load.Relics, catalog.Relics, 0, 3); err != nil {
+	if err := validateLevels(load.Relics, catalog.Relics, 1, 3); err != nil {
 		return err
 	}
+	groups := map[int]bool{}
+	for _, chosen := range load.Relics {
+		for _, relic := range catalog.Relics {
+			if relic.ID == chosen.ID {
+				if groups[relic.GroupID] {
+					return fail(400, "攻击、防御、特化封印物每类只能携带一个")
+				}
+				groups[relic.GroupID] = true
+			}
+		}
+	}
 	if load.Puppet != nil {
-		if err := validateLevels([]Level{*load.Puppet}, catalog.Puppets, 1, 100); err != nil {
+		if err := validateLevels([]Level{*load.Puppet}, catalog.Puppets, 1, 50); err != nil {
 			return err
 		}
 	}
 	if load.Fellow != nil {
-		if err := validateLevels([]Level{*load.Fellow}, catalog.Fellows, 1, 100); err != nil {
+		if err := validateLevels([]Level{*load.Fellow}, catalog.Fellows, 0, 5); err != nil {
 			return err
 		}
 	}
@@ -123,13 +149,13 @@ func validateCharacter(c Character) error {
 	if !known(catalog.Professions, c.ProfessionID) || c.Score < 0 || c.Score > 2147483647 {
 		return fail(400, "途径或非凡评分无效")
 	}
-	if err := validateLevels(c.Profile.Relics, catalog.Relics, 0, 3); err != nil {
+	if err := validateLevels(c.Profile.Relics, catalog.Relics, 1, 3); err != nil {
 		return err
 	}
-	if err := validateLevels(c.Profile.Puppets, catalog.Puppets, 1, 100); err != nil {
+	if err := validateLevels(c.Profile.Puppets, catalog.Puppets, 1, 50); err != nil {
 		return err
 	}
-	if err := validateLevels(c.Profile.Fellows, catalog.Fellows, 1, 100); err != nil {
+	if err := validateLevels(c.Profile.Fellows, catalog.Fellows, 0, 5); err != nil {
 		return err
 	}
 	if err := validateLoadout(c.Profile.Default, c.ProfessionID); err != nil {
@@ -162,6 +188,9 @@ func (a *App) saveCharacter(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, u
 		return nil, err
 	}
 	c.Name = strings.TrimSpace(c.Name)
+	if c.RegionID != nil && !known(regions, *c.RegionID) {
+		return nil, fail(400, "请选择有效大区")
+	}
 	if c.Profile.Relics == nil {
 		c.Profile.Relics = []Level{}
 	}
@@ -182,9 +211,9 @@ func (a *App) saveCharacter(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, u
 	var err error
 	if id == "" {
 		id = uid()
-		_, err = tx.Exec(r.Context(), "INSERT INTO characters(id,user_id,name,profession_id,score,profile) VALUES($1,$2,$3,$4,$5,$6)", id, user, c.Name, c.ProfessionID, c.Score, profile)
+		_, err = tx.Exec(r.Context(), "INSERT INTO characters(id,user_id,name,profession_id,score,profile,region_id) VALUES($1,$2,$3,$4,$5,$6,coalesce($7,0))", id, user, c.Name, c.ProfessionID, c.Score, profile, c.RegionID)
 	} else {
-		result, e := tx.Exec(r.Context(), "UPDATE characters SET name=$3,profession_id=$4,score=$5,profile=$6 WHERE id=$1 AND user_id=$2", id, user, c.Name, c.ProfessionID, c.Score, profile)
+		result, e := tx.Exec(r.Context(), "UPDATE characters SET name=$3,profession_id=$4,score=$5,profile=$6,region_id=coalesce($7,region_id) WHERE id=$1 AND user_id=$2", id, user, c.Name, c.ProfessionID, c.Score, profile, c.RegionID)
 		err = e
 		if err == nil && result.RowsAffected() != 1 {
 			return nil, fail(404, "角色不存在")
@@ -225,9 +254,11 @@ func (a *App) createClub(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user
 		return nil, err
 	}
 	var input struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		OwnerID     string `json:"ownerId"`
+		Name        string   `json:"name"`
+		Description string   `json:"description"`
+		OwnerID     string   `json:"ownerId"`
+		OwnerIDs    []string `json:"ownerIds"`
+		RegionID    int      `json:"regionId"`
 	}
 	if err := decode(r, &input); err != nil {
 		return nil, err
@@ -236,15 +267,44 @@ func (a *App) createClub(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user
 	if input.Name == "" || len([]rune(input.Name)) > 60 || len([]rune(input.Description)) > 1000 {
 		return nil, fail(400, "俱乐部名称或简介长度无效")
 	}
-	if input.OwnerID == user {
+	if input.OwnerIDs == nil && input.OwnerID == user {
 		return nil, fail(400, "创建者不自动加入；请指定其他用户为首位会长")
 	}
+	if input.OwnerIDs == nil && input.OwnerID != "" {
+		input.OwnerIDs = []string{input.OwnerID}
+	} else if !known(regions, input.RegionID) {
+		return nil, fail(400, "请选择有效大区")
+	}
+	if len(input.OwnerIDs) != 1 {
+		return nil, fail(400, "创建时请选择一位会长")
+	}
+	if input.RegionID != 0 && !known(regions, input.RegionID) {
+		return nil, fail(400, "请选择有效大区")
+	}
+	seen := map[string]bool{}
+	for _, owner := range input.OwnerIDs {
+		if seen[owner] {
+			return nil, fail(400, "请勿重复选择会长")
+		}
+		seen[owner] = true
+		var exists bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE id=$1)", owner).Scan(&exists); err != nil {
+			return nil, err
+		}
+		if !exists {
+			return nil, fail(400, "所选会长账号不存在")
+		}
+	}
 	id := uid()
-	if _, err := tx.Exec(ctx, "INSERT INTO clubs(id,name,description) VALUES($1,$2,$3)", id, input.Name, input.Description); err != nil {
+	if _, err := tx.Exec(ctx, "INSERT INTO clubs(id,name,description,region_id) VALUES($1,$2,$3,$4)", id, input.Name, input.Description, input.RegionID); err != nil {
 		return nil, err
 	}
-	_, err := tx.Exec(ctx, "INSERT INTO memberships(club_id,user_id,role) VALUES($1,$2,'owner')", id, input.OwnerID)
-	return map[string]string{"id": id}, err
+	for _, owner := range input.OwnerIDs {
+		if _, err := tx.Exec(ctx, "INSERT INTO memberships(club_id,user_id,role) VALUES($1,$2,'owner')", id, owner); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]string{"id": id}, nil
 }
 func (a *App) apply(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user string) (any, error) {
 	club := r.PathValue("club")
@@ -432,19 +492,24 @@ func preventLockedRemoval(r *http.Request, tx pgx.Tx, condition string, args ...
 }
 
 type EventInput struct {
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	StartsAt    time.Time `json:"startsAt"`
-	Deadline    time.Time `json:"deadline"`
-	TeamCount   int       `json:"teamCount"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"startsAt"`
+	Deadline    time.Time  `json:"deadline"`
+	GatherAt    *time.Time `json:"gatherAt"`
+	Strategic   *bool      `json:"strategic"`
+	TeamCount   int        `json:"teamCount"`
 }
 
 func validateEvent(input EventInput, now time.Time) error {
 	if strings.TrimSpace(input.Title) == "" || len([]rune(input.Title)) > 100 || len([]rune(input.Description)) > 3000 {
 		return fail(400, "活动标题或说明长度无效")
 	}
-	if input.Deadline.Before(now) || !input.StartsAt.After(now) || input.Deadline.After(input.StartsAt) {
+	if !input.Deadline.After(now) || !input.StartsAt.After(now) || input.Deadline.After(input.StartsAt) {
 		return fail(400, "报名截止时间须在未来且不晚于活动时间")
+	}
+	if input.GatherAt != nil && (input.GatherAt.IsZero() || input.GatherAt.After(input.StartsAt)) {
+		return fail(400, "集合时间不能晚于活动开始")
 	}
 	if input.TeamCount < 1 || input.TeamCount > 20 {
 		return fail(400, "团队数量须为 1–20")
@@ -461,6 +526,13 @@ func (a *App) createEvent(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, use
 	if err := decode(r, &input); err != nil {
 		return nil, err
 	}
+	if input.Deadline.IsZero() {
+		input.Deadline = input.StartsAt.Add(-4 * time.Hour)
+	}
+	if input.GatherAt == nil {
+		gather := input.StartsAt.Add(-30 * time.Minute)
+		input.GatherAt = &gather
+	}
 	var now time.Time
 	if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
 		return nil, err
@@ -469,7 +541,7 @@ func (a *App) createEvent(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, use
 		return nil, err
 	}
 	id := uid()
-	_, err := tx.Exec(ctx, "INSERT INTO events(id,club_id,title,description,starts_at,deadline,team_count) VALUES($1,$2,$3,$4,$5,$6,$7)", id, club, strings.TrimSpace(input.Title), input.Description, input.StartsAt, input.Deadline, input.TeamCount)
+	_, err := tx.Exec(ctx, "INSERT INTO events(id,club_id,title,description,starts_at,deadline,team_count,gather_at,strategic) VALUES($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,false))", id, club, strings.TrimSpace(input.Title), input.Description, input.StartsAt, input.Deadline, input.TeamCount, input.GatherAt, input.Strategic)
 	return map[string]string{"id": id}, err
 }
 func eventClub(r *http.Request, tx pgx.Tx) (string, error) {
@@ -511,7 +583,7 @@ func (a *App) updateEvent(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, use
 			return nil, fail(409, "请先清空要移除的团队")
 		}
 	}
-	_, err = tx.Exec(ctx, "UPDATE events SET title=$2,description=$3,starts_at=$4,deadline=$5,team_count=$6,revision=revision+1 WHERE id=$1", id, strings.TrimSpace(input.Title), input.Description, input.StartsAt, input.Deadline, input.TeamCount)
+	_, err = tx.Exec(ctx, "UPDATE events SET title=$2,description=$3,starts_at=$4,deadline=$5,team_count=$6,gather_at=COALESCE($7,gather_at+($4::timestamptz-starts_at)),strategic=COALESCE($8,strategic),revision=revision+1 WHERE id=$1", id, strings.TrimSpace(input.Title), input.Description, input.StartsAt, input.Deadline, input.TeamCount, input.GatherAt, input.Strategic)
 	return map[string]bool{"ok": true}, err
 }
 func (a *App) signup(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, user string) (any, error) {
