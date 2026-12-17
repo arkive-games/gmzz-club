@@ -7,6 +7,7 @@ export type Named = {
   skill?: string;
   description?: string;
   groupName?: string;
+  groupId?: number;
 };
 export type Catalog = {
   professions: Named[];
@@ -61,6 +62,8 @@ export type Event = {
   description: string;
   starts_at: string;
   deadline: string;
+  gather_at?: string | null;
+  strategic?: boolean;
   team_count: number;
   revision: number;
 };

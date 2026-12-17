@@ -25,11 +25,12 @@ or an API client, then promote that exact account:
 docker compose exec app club promote your-username
 ```
 
-Register a second account for the initial club owner. As platform administrator,
-open club administration, create a club and select the other registered user as
-owner. The administrator is not automatically enrolled. Other users submit an
-application in Discover; the club owner/administrator approves it in Members.
-Users then bind their own unbound characters in Members.
+As a platform administrator, open Clubs and tap + to create a club. Choose a game
+region and club name; the initial owner defaults to your own account. Search a
+nickname or username to replace it with another registered user. Exactly one owner
+is selected at creation, and the creator joins only when selected. Other users apply
+from the club list; the club owner/administrator reviews applications in Members.
+Users can bind their own characters from the character list.
 
 Compose reads `.env` automatically. The Go program reads process environment
 variables; it does not implicitly load `.env`.
@@ -93,7 +94,18 @@ only accepts a localhost application URL and uses a new fixture namespace each r
 
 ```powershell
 npm run catalog:sync -- E:/arkive-games/data-gmzz
+py -3 scripts/sync-miniapp-icons.py E:/arkive-games/resource-gmzz E:/arkive-games/resource-gmzz-fate
 ```
+
+The icon sync requires Pillow and searches the resource folders in order. The
+Fate checkout supplies Roselle's portrait if it is absent from the base checkout.
+Bundled PNG thumbnails keep inventory grids independent of remote image requests.
+
+Character avatars use the original colored game textures from
+`C7/Content/Arts/UI_2/Resource/Character_2/NotAtlas/Profession/` and
+`SimplifyCareers/UI_Character_Icon_HeadArbiter` under the same `NotAtlas` root.
+The PNGs in `miniapp/src/assets/pathways/` are resized without recoloring and
+mapped by profession ID in `CharacterAvatar.tsx`.
 
 Catalog provenance: Arkive GMZZ `equipment/equipment.json`, `score/talents.json`,
 `relics/relics.json`, `secretpartners/secretpartners.json`, `fellows/fellows.json`.

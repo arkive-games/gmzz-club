@@ -1,1 +1,1 @@
-export default {navigationBarTitleText:'我的角色'}
+export default {navigationBarTitleText:'角色'}

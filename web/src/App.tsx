@@ -335,6 +335,7 @@ export default function App() {
             <span className={"badge " + (closed ? "" : "green")}>
               {closed ? "报名截止" : "开放报名"}
             </span>
+            {event.strategic && <span className="badge">战略</span>}
             <span className="muted">{event.team_count} 个团队</span>
           </div>
           <button className="event-card-title" onClick={() => openEvent(event)}>
@@ -351,6 +352,7 @@ export default function App() {
               <Clock3 size={14} />
               截止 {date(event.deadline)}
             </span>
+            {event.gather_at && <span>集合 {date(event.gather_at)}</span>}
           </div>
           <div className="event-card-footer">
             <span>
@@ -1247,6 +1249,10 @@ function EventEditor({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [start, setStart] = useState(() => localInput(event?.starts_at ?? new Date(Date.now() + 86400000)));
+  const [deadline, setDeadline] = useState<string | null>(() => event ? localInput(event.deadline) : null);
+  const [gather, setGather] = useState<string | null>(() => event?.gather_at ? localInput(event.gather_at) : null);
+  const beforeStart = (minutes: number) => start ? localInput(new Date(+new Date(start) - minutes * 60000)) : "";
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -1261,6 +1267,7 @@ function EventEditor({
           description: data.get("description"),
           startsAt: new Date(data.get("startsAt") as string).toISOString(),
           deadline: new Date(data.get("deadline") as string).toISOString(),
+          gatherAt: new Date(data.get("gatherAt") as string).toISOString(),
           teamCount: Number(data.get("teamCount")),
         },
       );
@@ -1302,9 +1309,8 @@ function EventEditor({
               type="datetime-local"
               name="startsAt"
               required
-              defaultValue={localInput(
-                event?.starts_at ?? new Date(Date.now() + 86400000),
-              )}
+              value={start}
+              onChange={(e) => setStart(e.currentTarget.value)}
             />
           </label>
           <label>
@@ -1313,9 +1319,18 @@ function EventEditor({
               type="datetime-local"
               name="deadline"
               required
-              defaultValue={localInput(
-                event?.deadline ?? new Date(Date.now() + 82800000),
-              )}
+              value={deadline ?? beforeStart(240)}
+              onChange={(e) => setDeadline(e.currentTarget.value)}
+            />
+          </label>
+          <label>
+            集合时间
+            <input
+              type="datetime-local"
+              name="gatherAt"
+              required
+              value={gather ?? beforeStart(30)}
+              onChange={(e) => setGather(e.currentTarget.value)}
             />
           </label>
           <label>

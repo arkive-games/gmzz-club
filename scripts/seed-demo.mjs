@@ -93,16 +93,17 @@ export async function seedDemo(base = "http://127.0.0.1:19080") {
     const account = i % 3 === 0 ? member : owner;
     const profession = professions[i % professions.length];
     const talent = catalog.talents.find((t) => t.professionId === profession);
-    const relics = catalog.relics
-      .slice(i % 4, (i % 4) + 3)
-      .map((x) => ({ id: x.id, level: i % 3 }));
+    const relics = [1, 2, 3].map((groupId) => {
+      const choices = catalog.relics.filter((x) => x.groupId === groupId);
+      return { id: choices[i % choices.length].id, level: 3 - (i % 3) };
+    });
     const puppet = {
       id: catalog.puppets[i % catalog.puppets.length].id,
       level: 35 + (i % 5),
     };
     const fellow = {
       id: catalog.fellows[i % catalog.fellows.length].id,
-      level: 35 + (i % 5),
+      level: i % 6,
     };
     const config = {
       talentId: talent.id,

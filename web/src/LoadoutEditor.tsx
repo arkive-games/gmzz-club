@@ -7,12 +7,18 @@ export function SkillPicker({
   value,
   onChange,
   levels,
+  maxLevel = 100,
+  minLevel = 1,
+  unit = "级",
 }: {
   label: string;
   items: Named[];
   value: Level | null;
   onChange: (value: Level | null) => void;
   levels?: Level[];
+  maxLevel?: number;
+  minLevel?: number;
+  unit?: string;
 }) {
   return (
     <div className="skill-picker">
@@ -29,7 +35,7 @@ export function SkillPicker({
                     level:
                       levels?.find((x) => x.id === +e.target.value)?.level ??
                       value?.level ??
-                      1,
+                      minLevel,
                   }
                 : null,
             )
@@ -45,13 +51,13 @@ export function SkillPicker({
       </label>
       {value && (
         <label className="level-field">
-          技能等级
+          {unit === "星" ? "技能星级" : "技能等级"}
           <input
             aria-label={`${label}等级`}
             disabled={!!levels}
             type="number"
-            min={1}
-            max={100}
+            min={minLevel}
+            max={maxLevel}
             value={value.level}
             onChange={(e) => onChange({ ...value, level: +e.target.value })}
           />
@@ -122,7 +128,7 @@ export default function LoadoutEditor({
         )}
       </div>
       <h4>
-        携带封印物 <small>最多 3 个 · 0 级最高</small>
+        携带封印物 <small>每类六选一 · 1 级最高</small>
       </h4>
       <div className="relic-choices">
         {relics.map((x) => {
@@ -136,12 +142,11 @@ export default function LoadoutEditor({
                 <input
                   type="checkbox"
                   checked={!!picked}
-                  disabled={!picked && value.relics.length >= 3}
                   onChange={(e) =>
                     change(
                       "relics",
                       e.target.checked
-                        ? [...value.relics, { id: x.id, level: 3 }]
+                        ? [...value.relics.filter((r) => catalog.relics.find((entry) => entry.id === r.id)?.groupId !== x.groupId), { id: x.id, level: inventory?.relics.find((r) => r.id === x.id)?.level ?? 3 }]
                         : value.relics.filter((r) => r.id !== x.id),
                     )
                   }
@@ -162,7 +167,7 @@ export default function LoadoutEditor({
                     )
                   }
                 >
-                  {[3, 2, 1, 0].map((l) => (
+                  {[3, 2, 1].map((l) => (
                     <option key={l} value={l}>
                       {l} 级
                     </option>
@@ -176,6 +181,7 @@ export default function LoadoutEditor({
       <h4>携带技能</h4>
       <SkillPicker
         label="秘偶技能"
+        maxLevel={50}
         levels={inventory?.puppets}
         items={catalog.puppets}
         value={value.puppet}
@@ -183,6 +189,9 @@ export default function LoadoutEditor({
       />
       <SkillPicker
         label="人脉技能"
+        minLevel={0}
+        maxLevel={5}
+        unit="星"
         levels={inventory?.fellows}
         items={catalog.fellows}
         value={value.fellow}
@@ -222,7 +231,7 @@ export function LoadoutSummary({
       <span>
         人脉：
         {value.fellow
-          ? `${nameOf(catalog.fellows, value.fellow.id)} Lv.${value.fellow.level}`
+          ? `${nameOf(catalog.fellows, value.fellow.id)} ${value.fellow.level}星`
           : "未携带"}
       </span>
     </div>

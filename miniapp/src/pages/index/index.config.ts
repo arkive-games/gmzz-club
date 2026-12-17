@@ -1,1 +1,1 @@
-export default {navigationBarTitleText:'俱乐部概览'}
+export default {navigationBarTitleText:'概览'}

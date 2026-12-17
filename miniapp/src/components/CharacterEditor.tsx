@@ -1,0 +1,15 @@
+import {useState} from 'react'
+import {View,Text,Input,Picker,Button} from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import {EditorSheet,RegionPicker} from './EditorSheet'
+import {request} from '../lib/api'
+import {changeTalent,withDefaultRelicGrades} from '../lib/profile'
+import {nameOf,type Catalog,type Character,type Profile} from '../lib/types'
+
+export function CharacterEditor({character,catalog,onClose,onSaved}:{character:Character;catalog:Catalog;onClose:()=>void;onSaved:()=>Promise<void>}){
+ const [name,setName]=useState(character.name);const [region,setRegion]=useState(character.region_id||0);const [score,setScore]=useState(String(character.score||0));const [profession,setProfession]=useState(character.profession_id);const [profile,setProfile]=useState<Profile>(()=>withDefaultRelicGrades(JSON.parse(JSON.stringify(character.profile)),catalog.relics));const [saving,setSaving]=useState(false);const [error,setError]=useState('')
+ const professions=catalog.professions.filter(p=>catalog.talents.some(t=>t.professionId===p.id));
+ function chooseTalent(id:number){setProfile(prev=>changeTalent(prev,id))}
+ async function save(){if(!region){setError('请选择大区');return}if(!name.trim()){setError('请输入角色名字');return}const rating=Number(score);if(!Number.isInteger(rating)||rating<0||rating>2147483647){setError('请输入有效的非凡评分');return}setError('');setSaving(true);try{await request('/characters'+(character.id?'/'+character.id:''),character.id?'PUT':'POST',{name:name.trim(),regionId:region,professionId:profession,score:rating,profile});await onSaved();onClose();Taro.showToast({title:'角色已保存',icon:'success'})}catch(e){setError((e as Error).message)}finally{setSaving(false)}}
+ return <EditorSheet title={character.id?'编辑角色':'创建角色'} onClose={onClose}><RegionPicker value={region} onChange={setRegion}/><Text className="form-label">角色名字</Text><View className="form-input form-input-shell"><Input className="form-input-control character-name-input" value={name} maxlength={40} placeholder="输入游戏内的角色名字" onInput={e=>setName(e.detail.value)}/></View><Text className="form-label">途径</Text><Picker className="pathway-picker" mode="selector" range={professions.map(x=>x.sequenceName||x.name)} value={Math.max(0,professions.findIndex(x=>x.id===profession))} onChange={e=>{const id=professions[Number(e.detail.value)].id;setProfession(id);chooseTalent(catalog.talents.find(x=>x.professionId===id)?.id||0)}}><View className="form-select"><Text>{professions.find(x=>x.id===profession)?.sequenceName||nameOf(professions,profession)}</Text><Text>⌄</Text></View></Picker><Text className="form-label">非凡评分</Text><View className="form-input form-input-shell"><Input className="form-input-control character-score-input" type="number" value={score} onInput={e=>setScore(e.detail.value)}/></View><Text className="form-help">保存后可在角色详情中绑定俱乐部，并用于活动报名。</Text>{error&&<Text className="form-error">{error}</Text>}<Button className="form-submit character-save" disabled={saving} loading={saving} onClick={save}>{character.id?'保存修改':'创建角色'}</Button></EditorSheet>
+}

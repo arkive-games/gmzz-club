@@ -16,8 +16,10 @@ formulas or map engines are imported.
 
 - Registration always creates an ordinary account. An operator explicitly promotes a
   known account with the CLI. Registration order does not grant administrative access.
-- Platform administrators may create clubs, selecting another registered user as the
-  initial owner in the same transaction. The creator is not enrolled. Platform status
+- Platform administrators may create clubs with a game region and exactly one
+  initial owner, found by nickname or username. The mini-program defaults to the
+  creator; choosing another user replaces that selection. The creator is enrolled
+  only when selected. Platform status
   alone grants no access to another club's roster, applications, or events.
 - A user may join multiple clubs. Joining requires an application and approval by an
   existing club owner or administrator. Rejected applicants can reapply.
@@ -35,15 +37,27 @@ formulas or map engines are imported.
 
 - Every character belongs to one account and zero or one club. Accounts and club
   memberships are separate; joining does not automatically bind characters.
+- Club and character creation use a fixed snapshot of the 26 Arkive GMZZ game
+  servers from `data-gmzz/servers/servers.json` (2026-11-17). The API embeds
+  `server/regions.json`; the mini-program keeps the same list in `lib/regions.ts`.
+  Both store the numeric ID. Legacy records keep region 0 until edited; older API
+  clients can omit a character region without clearing an existing value.
 - Only a character's account can bind it, and only to a club that account belongs to.
   Club administrators may unbind characters but cannot edit personal profiles or
   bind another user's character. Composite foreign keys enforce membership on binding.
 - Profiles store profession, a manually entered score, owned grades for all 18 relics,
-  and sparse lists of frequently used puppet and fellow skills with levels. Grade 0
-  is the highest relic grade; an omitted relic means unowned, not grade 0.
-- Default loadouts select a pathway talent, up to three relics, one puppet skill and
+  and sparse lists of puppet and fellow skills with levels. Relics have grades 3, 2,
+  and 1 (highest); an omitted relic means unowned. The editor shows every catalog item.
+- Default loadouts select a pathway talent, one relic per category (攻击/防御/特化,
+  six choices each), one puppet skill and
   one fellow skill. Defaults must come from the profile's inventory. Healing spectator
   talent 201 requires `yuxin` or `other`; other talents carry no healing category.
+- Fellow skill stars range from 0 to 5. A missing inventory entry means unlearned;
+  an entry at 0 stars is learned and may be carried. Puppet levels range from 0 to
+  50 in the UI (0 clears ownership); skill tier is floor(level / 10) + 1.
+- Schema migration 2 maps legacy relic grade 0 to 1 and keeps the first carried
+  relic per category in character defaults and lineup snapshots. Inventory entries
+  and unrelated snapshot fields are preserved; affected events advance their revision.
 - A lineup slot snapshots the name, pathway, score and selected loadout. Admin changes
   in an event do not modify the character's defaults. On subsequent lineup saves,
   identity/pathway/score are refreshed from the current profile; loadout values remain
